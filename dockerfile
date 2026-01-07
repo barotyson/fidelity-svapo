@@ -1,45 +1,48 @@
-# Usa immagine ufficiale PHP con Apache
+# Immagine base PHP 8.3 con Apache
 FROM php:8.3-apache
 
-# Installa dipendenze di sistema
+# Installa dipendenze di sistema necessarie
 RUN apt-get update && apt-get install -y \
     git \
     curl \
     zip \
     unzip \
     libpng-dev \
+    libjpeg-dev \
+    libfreetype6-dev \
     libonig-dev \
     libxml2-dev \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# Installa estensioni PHP necessarie per Laravel
-RUN docker-php-ext-install pdo_mbstring mbstring exif pcntl bcmath gd
+# Configura e installa estensioni PHP (incluso GD con supporto completo)
+RUN docker-php-ext-configure gd --with-jpeg --with-freetype \
+    && docker-php-ext-install pdo mbstring exif pcntl bcmath gd
 
 # Installa Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
-# Abilita mod_rewrite per Laravel
+# Abilita mod_rewrite (necessario per Laravel)
 RUN a2enmod rewrite
 
 # Imposta directory di lavoro
 WORKDIR /var/www/html
 
-# Copia il codice del progetto
+# Copia il codice
 COPY . .
 
 # Installa dipendenze Composer
-RUN composer install --optimize-autoloader --no-dev
+RUN composer install --optimize-autoloader --no-dev --no-interaction
 
-# Permessi per storage e cache
+# Permessi per Laravel
 RUN chown -R www-data:www-data storage bootstrap/cache
 
-# Configura Apache per puntare alla cartella public
+# Configura Apache per puntare a /public
 ENV APACHE_DOCUMENT_ROOT /var/www/html/public
 RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf
 RUN sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
 
-# Esposizione porta (Render la gestisce automaticamente)
+# Espone porta (Render la gestisce)
 EXPOSE 80
 
-# Comando di avvio (Apache è già in foreground nell'immagine base)
+# Avvia Apache
 CMD ["apache2-foreground"]
