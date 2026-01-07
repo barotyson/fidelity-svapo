@@ -33,6 +33,14 @@ COPY . .
 # Installa dipendenze Composer
 RUN composer install --optimize-autoloader --no-dev --no-interaction
 
+# Esegui migrazioni, cache e permessi
+RUN php artisan migrate --force \
+    && php artisan config:cache \
+    && php artisan route:cache \
+    && php artisan view:cache \
+    && php artisan storage:link \
+    && chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
+
 # Permessi per Laravel
 RUN chown -R www-data:www-data storage bootstrap/cache
 
